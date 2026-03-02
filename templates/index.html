@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>Weather Forecast</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-50 min-h-screen font-sans text-gray-800 pb-12">
+    <div class="max-w-md mx-auto p-4 pt-8">
+        
+        <!-- Search Bar -->
+        <div class="relative mb-8 shadow-sm">
+            <input type="text" id="cityInput" placeholder="Search for a city..." 
+                class="w-full pl-12 pr-24 py-4 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white text-lg">
+            <i class="fas fa-search absolute left-5 top-5 text-gray-400 text-lg"></i>
+            <button onclick="fetchWeather()" class="absolute right-2 top-2 bg-blue-500 text-white px-5 py-2 rounded-xl hover:bg-blue-600 transition font-medium">
+                Search
+            </button>
+        </div>
+
+        <!-- Error State -->
+        <div id="errorMessage" class="hidden bg-red-100 text-red-600 p-4 rounded-xl text-center mb-6 font-medium"></div>
+
+        <!-- Weather Display -->
+        <div id="weatherContainer" class="hidden transition-all duration-300">
+            
+            <!-- Current Weather Hero -->
+            <div class="bg-gradient-to-br from-blue-500 to-blue-700 rounded-3xl p-8 text-white shadow-xl mb-8 flex flex-col items-center">
+                <h1 id="cityName" class="text-3xl font-bold tracking-tight mb-2">City Name</h1>
+                <p class="text-blue-100 mb-4" id="currentDate">Today</p>
+                <div class="flex items-center justify-center space-x-4 my-2">
+                    <img id="currentIcon" src="" alt="Weather icon" class="w-24 h-24 drop-shadow-md">
+                    <span id="currentTemp" class="text-7xl font-light tracking-tighter">72°</span>
+                </div>
+                <p id="currentDesc" class="text-xl font-medium tracking-wide mt-2">Clear Sky</p>
+            </div>
+
+            <!-- 5-Day Forecast Grid -->
+            <div class="flex justify-between items-center mb-4 px-1">
+                <h2 class="text-xl font-bold text-gray-800">5-Day Forecast</h2>
+            </div>
+            
+            <!-- Horizontal Scrollable Container -->
+            <div class="overflow-x-auto pb-4 -mx-4 px-4 scrollbar-hide">
+                <div id="forecastGrid" class="flex space-x-4 min-w-max">
+                    <!-- Forecast cards injected here via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set today's date
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US', { 
+            weekday: 'long', month: 'short', day: 'numeric' 
+        });
+
+        async function fetchWeather() {
+            const city = document.getElementById('cityInput').value;
+            if (!city) return;
+
+            const errorEl = document.getElementById('errorMessage');
+            const weatherEl = document.getElementById('weatherContainer');
+            
+            // Show loading state (optional visual cue)
+            document.getElementById('cityInput').disabled = true;
+            
+            try {
+                const response = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to fetch weather data.');
+                }
+
+                errorEl.classList.add('hidden');
+                weatherEl.classList.remove('hidden');
+
+                // Populate Current Weather
+                document.getElementById('cityName').textContent = data.city;
+                document.getElementById('currentTemp').textContent = `${data.current.temp}°`;
+                document.getElementById('currentDesc').textContent = data.current.description;
+                document.getElementById('currentIcon').src = `https://openweathermap.org/img/wn/${data.current.icon}@4x.png`;
+
+                // Populate Forecast Grid
+                const forecastGrid = document.getElementById('forecastGrid');
+                forecastGrid.innerHTML = ''; 
+
+                data.forecast.forEach(day => {
+                    const dateObj = new Date(day.date + 'T12:00:00Z'); // Normalize timezone
+                    const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+                    
+                    const card = `
+                        <div class="bg-white rounded-2xl p-5 shadow-sm min-w-[110px] flex flex-col items-center flex-shrink-0 border border-gray-100">
+                            <span class="text-gray-500 font-semibold mb-2">${dayName}</span>
+                            <img src="https://openweathermap.org/img/wn/${day.icon}@2x.png" alt="${day.description}" class="w-16 h-16 my-1">
+                            <div class="flex space-x-3 mt-2 text-lg">
+                                <span class="text-gray-800 font-bold">${day.high}°</span>
+                                <span class="text-gray-400 font-medium">${day.low}°</span>
+                            </div>
+                        </div>
+                    `;
+                    forecastGrid.insertAdjacentHTML('beforeend', card);
+                });
+
+            } catch (error) {
+                errorEl.textContent = error.message;
+                errorEl.classList.remove('hidden');
+                weatherEl.classList.add('hidden');
+            } finally {
+                document.getElementById('cityInput').disabled = false;
+            }
+        }
+
+        // Trigger search on Enter key
+        document.getElementById('cityInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') fetchWeather();
+        });
+    </script>
+</body>
+</html>
